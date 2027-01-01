@@ -80,6 +80,7 @@ impl<'a> Placeholder<'a> {
                 (Filter::Trim, Some(s)) => Some(s.trim().to_owned()),
                 (Filter::Uppercase, Some(s)) => Some(s.to_uppercase()),
                 (Filter::Lowercase, Some(s)) => Some(s.to_lowercase()),
+                (Filter::Base64, Some(s)) => Some(base64(s.as_bytes())),
                 (Filter::Default(arg), None | Some("")) => Some(arg.to_owned()),
                 (Filter::Required(arg), None | Some("")) => {
                     let reason = if arg.is_empty() {
@@ -112,6 +113,7 @@ enum Filter<'a> {
     Trim,
     Uppercase,
     Lowercase,
+    Base64,
     Default(&'a str),
     Required(&'a str),
     Unknown(&'a str),
@@ -128,6 +130,7 @@ impl<'a> Filter<'a> {
             "trim" => Self::Trim,
             "uppercase" => Self::Uppercase,
             "lowercase" => Self::Lowercase,
+            "base64" => Self::Base64,
             "default" => Self::Default(arg),
             "required" => Self::Required(arg),
             name => Self::Unknown(name),
@@ -162,4 +165,23 @@ fn argument(input: &str) -> Option<(&str, &str)> {
         }
     }
     None
+}
+
+fn base64(input: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let mut bytes = [0; 4];
+        bytes[1..=chunk.len()].copy_from_slice(chunk);
+        let bits = u32::from_be_bytes(bytes);
+        for i in 0..4 {
+            out.push(if i <= chunk.len() {
+                char::from(ALPHABET[(bits >> (18 - 6 * i)) as usize & 63])
+            } else {
+                '='
+            });
+        }
+    }
+    out
 }

@@ -170,3 +170,26 @@ fn rejects_unknown_filters_unless_escaped() {
     assert_eq!(out, "${NAME|upercase}");
     assert!(err.is_empty());
 }
+
+#[test]
+fn base64_encodes_with_padding_and_the_standard_alphabet() {
+    for (value, expected) in [
+        ("", ""),
+        ("f", "Zg=="),
+        ("fo", "Zm8="),
+        ("foo", "Zm9v"),
+        ("??>???", "Pz8+Pz8/"),
+        ("h\u{e9}\n", "aMOpCg=="),
+    ] {
+        let (out, err) = run("${VALUE|base64}", &[("VALUE", value)]);
+        assert_eq!(out, expected, "{value:?}");
+        assert!(err.is_empty());
+    }
+}
+
+#[test]
+fn base64_encodes_defaults_but_not_missing_variables() {
+    let (out, err) = run("${A|default(foo)|base64} ${B|base64}", &[]);
+    assert_eq!(out, "Zm9v ${B|base64}");
+    assert_eq!(err, "Warning: Environment variable B not found.\n");
+}
