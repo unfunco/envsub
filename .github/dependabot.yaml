@@ -35,3 +35,20 @@ updates:
   schedule:
     day: monday
     interval: weekly
+- package-ecosystem: rust-toolchain
+  assignees:
+  - unfunco
+  commit-message:
+    prefix: chore
+    prefix-development: chore
+  cooldown:
+    default-days: 7
+  directory: /
+  labels:
+  - automata 🤖
+  - chore 🧹
+  pull-request-branch-name:
+    separator: /
+  schedule:
+    day: monday
+    interval: weekly

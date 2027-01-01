@@ -1,0 +1,33 @@
+name: Verify
+
+on:
+  workflow_call: { }
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+    # The stable version comes from rust-toolchain.toml, nightly is only used
+    # for the unstable options in rustfmt.toml.
+    - name: Install toolchains
+      run: |
+        rustup toolchain install --no-self-update
+        rustup toolchain install nightly --no-self-update --profile minimal --component rustfmt
+    - name: Check formatting
+      run: cargo +nightly fmt --all --check
+    - name: Lint source code
+      run: cargo clippy --all-targets --locked -- -D warnings
+    - name: Run unit tests
+      run: cargo test --locked
