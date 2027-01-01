@@ -4,7 +4,3 @@ edition = "2024"
 license = "Apache-2.0"
 name = "envpipe"
 version = "0.1.0"
-
-[dependencies]
-lazy_static = "1.5.1"
-regex = "1.13.2"
