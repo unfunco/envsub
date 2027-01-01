@@ -1,0 +1,84 @@
+use std::{
+    io::Write,
+    process::{Command, Stdio},
+};
+
+fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_envpipe"))
+        .env_clear()
+        .envs(variables.iter().copied())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    (
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn applies_filters_in_order_and_preserves_line_endings() {
+    let (out, err) = run(
+        "${NAME}\r\n${ NAME | trim() | unknown | uppercase \
+         }${NAME|trim|lowercase()}",
+        &[("NAME", " Rust ")],
+    );
+    assert_eq!(out, " Rust \r\nRUSTrust");
+    assert!(err.is_empty());
+}
+
+#[test]
+fn defaults_only_when_missing_or_empty_at_that_point_in_the_chain() {
+    let (out, err) = run(
+        "${EMPTY|default(80)} ${BLANK|trim|default(80)} \
+         ${MISSING|trim|default(80)} ${PORT|default(80)}",
+        &[("EMPTY", ""), ("BLANK", "  "), ("PORT", "8080")],
+    );
+    assert_eq!(out, "80 80 80 8080");
+    assert!(err.is_empty());
+}
+
+#[test]
+fn warns_only_for_unresolved_variables() {
+    let (out, err) = run("${EMPTY}:${PORT|trim}", &[("EMPTY", "")]);
+    assert_eq!(out, ":${PORT|trim}");
+    assert_eq!(err, "Warning: Environment variable PORT not found.\n");
+}
+
+#[test]
+fn treats_delimiters_inside_defaults_as_data() {
+    let (out, err) = run(
+        r#"${CONFIG|default({"a":f()})} ${LABEL|default("a|b) }")|uppercase}"#,
+        &[],
+    );
+    assert_eq!(out, r#"{"a":f()} A|B) }"#);
+    assert!(err.is_empty());
+}
+
+#[test]
+fn expands_only_unescaped_placeholders_in_the_original_input() {
+    let (out, err) = run(
+        "$${HOME} ${REF} ${HOME} $${MISSING|default(0)} $$ $HOME",
+        &[("HOME", "/home"), ("REF", "${HOME}")],
+    );
+    assert_eq!(out, "${HOME} ${HOME} /home ${MISSING|default(0)} $$ $HOME");
+    assert!(err.is_empty());
+}
+
+#[test]
+fn leaves_malformed_placeholders_alone() {
+    let input = "${} ${NAME\n$${NAME\n${NAME|default(x)foo}\n${NAME|default(x}";
+    let (out, err) = run(input, &[("NAME", "ok")]);
+    assert_eq!(out, input);
+    assert!(err.is_empty());
+}

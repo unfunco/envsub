@@ -12,117 +12,140 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use std::io::{self, Read};
+use std::{
+    env,
+    io::{self, BufRead, Write},
+    process::ExitCode,
+};
 
-use lazy_static::lazy_static;
-use regex::Regex;
-
-lazy_static! {
-    static ref PLACEHOLDER_RE: Regex = Regex::new(r"\$\{(.+?)\}").unwrap();
-    static ref FILTER_RE: Regex =
-        Regex::new(r"([^()\s]+)\(([^()]*)\)").unwrap();
+fn main() -> ExitCode {
+    match run(io::stdin().lock(), io::stdout().lock()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => {
+            ExitCode::SUCCESS
+        },
+        Err(err) => {
+            eprintln!("envpipe: {err}");
+            ExitCode::FAILURE
+        },
+    }
 }
 
-// OptionalArg represents an optional argument.
-type OptionalArg = Option<String>;
+fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+    let mut line = String::new();
+    while input.read_line(&mut line)? != 0 {
+        expand(&line, &mut output)?;
+        line.clear();
+    }
+    output.flush()
+}
 
-// Filter represents a filter function and its optional argument.
-type Filter = (String, OptionalArg);
+fn expand(mut line: &str, out: &mut impl Write) -> io::Result<()> {
+    while let Some((prefix, body)) = line.split_once("${") {
+        let Some((placeholder, rest)) = Placeholder::parse(body) else {
+            break;
+        };
+        let source = &line[prefix.len()..line.len() - rest.len()];
+        let (text, value) = match prefix.strip_suffix('$') {
+            Some(text) => (text, None),
+            None => (prefix, placeholder.resolve()),
+        };
+        out.write_all(text.as_bytes())?;
+        out.write_all(value.as_deref().unwrap_or(source).as_bytes())?;
+        line = rest;
+    }
+    out.write_all(line.as_bytes())
+}
 
-// Placeholder represents a placeholder in the input, which includes
-// the placeholder string, the environment variable name, and any filters
-// applied.
-type Placeholder = (String, String, Vec<Filter>);
+struct Placeholder<'a> {
+    name: &'a str,
+    filters: Vec<Filter<'a>>,
+}
 
-// envpipe replaces placeholders in the input string with environment variables,
-// applying any filters that are included with the placeholders.
-pub fn envpipe(input: &str) -> String {
-    let placeholders = extract_placeholders(input);
-    let mut output = input.to_string();
-    for (placeholder, name, filters) in placeholders {
-        match std::env::var(&name) {
-            Ok(value) => {
-                let filtered_value = apply_filters(&value, &filters);
-                output = output.replace(&placeholder, &filtered_value);
+impl<'a> Placeholder<'a> {
+    fn parse(body: &'a str) -> Option<(Self, &'a str)> {
+        let (name, mut rest) = body.split_at(body.find(['|', '}'])?);
+        let mut filters = Vec::new();
+        while let Some(input) = rest.strip_prefix('|') {
+            let (filter, tail) = Filter::parse(input)?;
+            filters.push(filter);
+            rest = tail;
+        }
+        let name = name.trim();
+        Some((Self { name, filters }, rest.strip_prefix('}')?))
+    }
+
+    fn resolve(self) -> Option<String> {
+        if self.name.is_empty() {
+            return None;
+        }
+        let mut value = env::var(self.name).ok();
+        for filter in self.filters {
+            value = match (filter, value.as_deref()) {
+                (Filter::Trim, Some(s)) => Some(s.trim().to_owned()),
+                (Filter::Uppercase, Some(s)) => Some(s.to_uppercase()),
+                (Filter::Lowercase, Some(s)) => Some(s.to_lowercase()),
+                (Filter::Default(arg), None | Some("")) => Some(arg.to_owned()),
+                _ => value,
+            };
+        }
+        if value.is_none() {
+            eprintln!("Warning: Environment variable {} not found.", self.name);
+        }
+        value
+    }
+}
+
+enum Filter<'a> {
+    Trim,
+    Uppercase,
+    Lowercase,
+    Default(&'a str),
+    Unknown,
+}
+
+impl<'a> Filter<'a> {
+    fn parse(input: &'a str) -> Option<(Self, &'a str)> {
+        let (name, rest) = input.split_at(input.find(['(', '|', '}'])?);
+        let (arg, rest) = match rest.strip_prefix('(') {
+            Some(input) => argument(input)?,
+            None => ("", rest),
+        };
+        let filter = match name.trim() {
+            "trim" => Self::Trim,
+            "uppercase" => Self::Uppercase,
+            "lowercase" => Self::Lowercase,
+            "default" => Self::Default(arg),
+            _ => Self::Unknown,
+        };
+        Some((filter, rest))
+    }
+}
+
+fn argument(input: &str) -> Option<(&str, &str)> {
+    let mut depth = 0usize;
+    let mut quoted = false;
+    let mut chars = input.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' if quoted => {
+                chars.next()?;
             },
-            Err(_) => {
-                if filters.is_empty() || filters[0].0 != "default" {
-                    eprintln!(
-                        "Warning: Environment variable {} not found.",
-                        name
-                    );
-                } else {
-                    let default_value = apply_filters("", &filters);
-                    output = output.replace(&placeholder, &default_value);
-                }
+            '"' => quoted = !quoted,
+            _ if quoted => {},
+            '(' => depth += 1,
+            ')' if depth == 0 => {
+                let arg = input[..i].trim();
+                let unquoted =
+                    arg.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+                return Some((
+                    unquoted.unwrap_or(arg),
+                    chars.as_str().trim_start(),
+                ));
             },
+            ')' => depth -= 1,
+            _ => {},
         }
     }
-
-    output
-}
-
-// extract_placeholders parses the input string and extracts all placeholders.
-pub fn extract_placeholders(input: &str) -> Vec<Placeholder> {
-    PLACEHOLDER_RE
-        .captures_iter(input)
-        .map(|v| {
-            let placeholder = v[0].to_string();
-            let contents = v[1].trim();
-            let mut parts = contents.split('|').map(|s| s.trim().to_string());
-
-            let name = parts.next().unwrap_or_default();
-            let filters = parts.map(parse_filter).collect();
-
-            (placeholder, name, filters)
-        })
-        .collect()
-}
-
-// parse_filter parses a filter function and its optional argument from a
-// string.
-fn parse_filter(input: String) -> Filter {
-    if let Some(filter) = FILTER_RE.captures(&input) {
-        let name = filter[1].to_string();
-        let arg0 = Some(filter[2].to_string().trim().replace('\"', ""));
-        (name, arg0)
-    } else {
-        (input, None)
-    }
-}
-
-// apply_filters applies a sequence of filters to a value.
-pub fn apply_filters(value: &str, filters: &[Filter]) -> String {
-    filters
-        .iter()
-        .fold(value.to_string(), |value, (filter, arg0)| {
-            match filter.as_str() {
-                "uppercase" => uppercase(&value),
-                "lowercase" => lowercase(&value),
-                "default" => default(&value, arg0.as_deref()),
-                "trim" => trim(&value),
-                _ => value,
-            }
-        })
-}
-
-fn uppercase(value: &str) -> String { value.to_uppercase() }
-fn lowercase(value: &str) -> String { value.to_lowercase() }
-fn trim(value: &str) -> String { value.trim().to_string() }
-fn default(value: &str, default_value: Option<&str>) -> String {
-    if value.is_empty() {
-        default_value.unwrap_or("").to_string()
-    } else {
-        value.to_string()
-    }
-}
-
-fn main() -> io::Result<()> {
-    let mut input = String::new();
-    io::stdin().read_to_string(&mut input)?;
-
-    let output = envpipe(&input);
-    print!("{}", output);
-
-    Ok(())
+    None
 }
