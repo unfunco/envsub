@@ -1,6 +1,3 @@
-# SPDX-FileCopyrightText: 2019 Daniel Morris <daniel@honestempire.com>
-# SPDX-License-Identifier: MIT
-
 [package]
 authors = ["Daniel Morris <daniel@honestempire.com>"]
 edition = "2024"
