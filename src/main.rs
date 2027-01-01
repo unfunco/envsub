@@ -34,9 +34,9 @@ type Filter = (String, OptionalArg);
 // applied.
 type Placeholder = (String, String, Vec<Filter>);
 
-// envsub replaces placeholders in the input string with environment variables,
+// envpipe replaces placeholders in the input string with environment variables,
 // applying any filters that are included with the placeholders.
-pub fn envsub(input: &str) -> String {
+pub fn envpipe(input: &str) -> String {
     let placeholders = extract_placeholders(input);
     let mut output = input.to_string();
     for (placeholder, name, filters) in placeholders {
@@ -121,7 +121,7 @@ fn main() -> io::Result<()> {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
 
-    let output = envsub(&input);
+    let output = envpipe(&input);
     print!("{}", output);
 
     Ok(())
