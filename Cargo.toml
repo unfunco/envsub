@@ -2,7 +2,7 @@
 authors = ["Daniel Morris <daniel@honestempire.com>"]
 edition = "2021"
 license = "Apache-2.0"
-name = "envsub"
+name = "envpipe"
 version = "0.1.0"
 
 [dependencies]
