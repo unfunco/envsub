@@ -2,5 +2,8 @@
 
 ## License
 
-© 2019 [Daniel Morris](https://unfun.co)  
-Made available under the terms of the [Apache License 2.0](LICENSE.md).
+© 2019 [Daniel Morris]\
+Made available under the terms of the [MIT License].
+
+[daniel morris]: https://unfun.co
+[mit license]: LICENSE.md
