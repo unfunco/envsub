@@ -85,3 +85,20 @@ fn leaves_malformed_placeholders_alone() {
     assert_eq!(out, input);
     assert!(err.is_empty());
 }
+
+#[test]
+fn prints_version_without_waiting_for_input() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_envpipe"))
+        .arg("--version")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _stdin = child.stdin.take();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        concat!("envpipe ", env!("CARGO_PKG_VERSION"), "\n"),
+    );
+}

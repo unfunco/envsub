@@ -8,7 +8,13 @@ use std::{
 };
 
 fn main() -> ExitCode {
-    match run(io::stdin().lock(), io::stdout().lock()) {
+    let mut stdout = io::stdout().lock();
+    let result = if env::args_os().skip(1).any(|arg| arg == "--version") {
+        writeln!(stdout, "envpipe {}", env!("CARGO_PKG_VERSION"))
+    } else {
+        run(io::stdin().lock(), stdout)
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) if err.kind() == io::ErrorKind::BrokenPipe => {
             ExitCode::SUCCESS
