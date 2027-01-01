@@ -36,8 +36,7 @@ fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
 #[test]
 fn applies_filters_in_order_and_preserves_line_endings() {
     let (out, err) = run(
-        "${NAME}\r\n${ NAME | trim() | unknown | uppercase \
-         }${NAME|trim|lowercase()}",
+        "${NAME}\r\n${ NAME | trim() | uppercase }${NAME|trim|lowercase()}",
         &[("NAME", " Rust ")],
     );
     assert_eq!(out, " Rust \r\nRUSTrust");
@@ -145,5 +144,29 @@ fn required_passes_through_present_defaulted_and_escaped_values() {
         &[("NAME", "ok")],
     );
     assert_eq!(out, "OK x ${MISSING|required}");
+    assert!(err.is_empty());
+}
+
+#[test]
+fn rejects_unknown_filters_unless_escaped() {
+    for (input, expected) in [
+        ("${NAME|upercase}", "NAME: unknown filter \"upercase\""),
+        (
+            "${MISSING| requird(x) }",
+            "MISSING: unknown filter \"requird\"",
+        ),
+        ("${NAME|}", "NAME: unknown filter \"\""),
+    ] {
+        let output = execute(input, &[("NAME", "ok")]);
+        assert_eq!(output.status.code(), Some(1), "{input}");
+        assert!(output.stdout.is_empty(), "{input}");
+        assert_eq!(
+            String::from_utf8(output.stderr).unwrap(),
+            format!("envpipe: {expected}\n"),
+        );
+    }
+
+    let (out, err) = run("$${NAME|upercase}", &[("NAME", "ok")]);
+    assert_eq!(out, "${NAME|upercase}");
     assert!(err.is_empty());
 }

@@ -92,6 +92,12 @@ impl<'a> Placeholder<'a> {
                         self.name
                     )));
                 },
+                (Filter::Unknown(filter), _) => {
+                    return Err(io::Error::other(format!(
+                        "{}: unknown filter \"{filter}\"",
+                        self.name
+                    )));
+                },
                 _ => value,
             };
         }
@@ -108,7 +114,7 @@ enum Filter<'a> {
     Lowercase,
     Default(&'a str),
     Required(&'a str),
-    Unknown,
+    Unknown(&'a str),
 }
 
 impl<'a> Filter<'a> {
@@ -124,7 +130,7 @@ impl<'a> Filter<'a> {
             "lowercase" => Self::Lowercase,
             "default" => Self::Default(arg),
             "required" => Self::Required(arg),
-            _ => Self::Unknown,
+            name => Self::Unknown(name),
         };
         Some((filter, rest))
     }
