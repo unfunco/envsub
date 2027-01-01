@@ -3,10 +3,10 @@
 
 use std::{
     io::Write,
-    process::{Command, Stdio},
+    process::{Command, Output, Stdio},
 };
 
-fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
+fn execute(input: &str, variables: &[(&str, &str)]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_envpipe"))
         .env_clear()
         .envs(variables.iter().copied())
@@ -21,7 +21,11 @@ fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
         .unwrap()
         .write_all(input.as_bytes())
         .unwrap();
-    let output = child.wait_with_output().unwrap();
+    child.wait_with_output().unwrap()
+}
+
+fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
+    let output = execute(input, variables);
     assert!(output.status.success());
     (
         String::from_utf8(output.stdout).unwrap(),
@@ -101,4 +105,45 @@ fn prints_version_without_waiting_for_input() {
         String::from_utf8(output.stdout).unwrap(),
         concat!("envpipe ", env!("CARGO_PKG_VERSION"), "\n"),
     );
+}
+
+#[test]
+fn required_fails_when_missing_or_empty_at_that_point_in_the_chain() {
+    for (input, expected) in [
+        (
+            "${MISSING|required}",
+            "MISSING: required but missing or empty",
+        ),
+        (
+            "${BLANK|trim|required()}",
+            "BLANK: required but missing or empty",
+        ),
+        (
+            r#"${MISSING|required("set this in CI")}"#,
+            "MISSING: set this in CI",
+        ),
+        (
+            "${MISSING|required|default(x)}",
+            "MISSING: required but missing or empty",
+        ),
+    ] {
+        let output = execute(input, &[("BLANK", "  ")]);
+        assert_eq!(output.status.code(), Some(1), "{input}");
+        assert!(output.stdout.is_empty(), "{input}");
+        assert_eq!(
+            String::from_utf8(output.stderr).unwrap(),
+            format!("envpipe: {expected}\n"),
+        );
+    }
+}
+
+#[test]
+fn required_passes_through_present_defaulted_and_escaped_values() {
+    let (out, err) = run(
+        "${NAME|required|uppercase} ${MISSING|default(x)|required} \
+         $${MISSING|required}",
+        &[("NAME", "ok")],
+    );
+    assert_eq!(out, "OK x ${MISSING|required}");
+    assert!(err.is_empty());
 }

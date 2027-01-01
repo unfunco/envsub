@@ -43,7 +43,7 @@ fn expand(mut line: &str, out: &mut impl Write) -> io::Result<()> {
         let source = &line[prefix.len()..line.len() - rest.len()];
         let (text, value) = match prefix.strip_suffix('$') {
             Some(text) => (text, None),
-            None => (prefix, placeholder.resolve()),
+            None => (prefix, placeholder.resolve()?),
         };
         out.write_all(text.as_bytes())?;
         out.write_all(value.as_deref().unwrap_or(source).as_bytes())?;
@@ -70,9 +70,9 @@ impl<'a> Placeholder<'a> {
         Some((Self { name, filters }, rest.strip_prefix('}')?))
     }
 
-    fn resolve(self) -> Option<String> {
+    fn resolve(self) -> io::Result<Option<String>> {
         if self.name.is_empty() {
-            return None;
+            return Ok(None);
         }
         let mut value = env::var(self.name).ok();
         for filter in self.filters {
@@ -81,13 +81,24 @@ impl<'a> Placeholder<'a> {
                 (Filter::Uppercase, Some(s)) => Some(s.to_uppercase()),
                 (Filter::Lowercase, Some(s)) => Some(s.to_lowercase()),
                 (Filter::Default(arg), None | Some("")) => Some(arg.to_owned()),
+                (Filter::Required(arg), None | Some("")) => {
+                    let reason = if arg.is_empty() {
+                        "required but missing or empty"
+                    } else {
+                        arg
+                    };
+                    return Err(io::Error::other(format!(
+                        "{}: {reason}",
+                        self.name
+                    )));
+                },
                 _ => value,
             };
         }
         if value.is_none() {
             eprintln!("Warning: Environment variable {} not found.", self.name);
         }
-        value
+        Ok(value)
     }
 }
 
@@ -96,6 +107,7 @@ enum Filter<'a> {
     Uppercase,
     Lowercase,
     Default(&'a str),
+    Required(&'a str),
     Unknown,
 }
 
@@ -111,6 +123,7 @@ impl<'a> Filter<'a> {
             "uppercase" => Self::Uppercase,
             "lowercase" => Self::Lowercase,
             "default" => Self::Default(arg),
+            "required" => Self::Required(arg),
             _ => Self::Unknown,
         };
         Some((filter, rest))
