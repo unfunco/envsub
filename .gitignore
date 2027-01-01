@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019 Daniel Morris <daniel@honestempire.com>
+# SPDX-License-Identifier: MIT
+
 **/*.rs.bk
 /input.txt
 /target

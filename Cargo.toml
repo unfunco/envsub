@@ -1,6 +1,9 @@
+# SPDX-FileCopyrightText: 2019 Daniel Morris <daniel@honestempire.com>
+# SPDX-License-Identifier: MIT
+
 [package]
 authors = ["Daniel Morris <daniel@honestempire.com>"]
 edition = "2024"
-license = "Apache-2.0"
+license = "MIT"
 name = "envpipe"
 version = "0.1.0"

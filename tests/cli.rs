@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2027 Daniel Morris <daniel@honestempire.com>
+// SPDX-License-Identifier: MIT
+
 use std::{
     io::Write,
     process::{Command, Stdio},
