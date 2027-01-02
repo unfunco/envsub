@@ -137,6 +137,13 @@ fn required_fails_when_missing_or_empty_at_that_point_in_the_chain() {
 }
 
 #[test]
+fn prints_nothing_when_a_later_line_fails() {
+    let output = execute("kind: Secret\ndata:\n  key: ${KEY|required}\n", &[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+}
+
+#[test]
 fn required_passes_through_present_defaulted_and_escaped_values() {
     let (out, err) = run(
         "${NAME|required|uppercase} ${MISSING|default(x)|required} \
