@@ -36,7 +36,7 @@ fn run(input: &str, variables: &[(&str, &str)]) -> (String, String) {
 #[test]
 fn applies_filters_in_order_and_preserves_line_endings() {
     let (out, err) = run(
-        "${NAME}\r\n${ NAME | trim() | uppercase }${NAME|trim|lowercase()}",
+        "${NAME}\r\n${ NAME | trim() | upper }${NAME|trim|lower()}",
         &[("NAME", " Rust ")],
     );
     assert_eq!(out, " Rust \r\nRUSTrust");
@@ -64,7 +64,7 @@ fn warns_only_for_unresolved_variables() {
 #[test]
 fn treats_delimiters_inside_defaults_as_data() {
     let (out, err) = run(
-        r#"${CONFIG|default({"a":f()})} ${LABEL|default("a|b) }")|uppercase}"#,
+        r#"${CONFIG|default({"a":f()})} ${LABEL|default("a|b) }")|upper}"#,
         &[],
     );
     assert_eq!(out, r#"{"a":f()} A|B) }"#);
@@ -146,7 +146,7 @@ fn prints_nothing_when_a_later_line_fails() {
 #[test]
 fn required_passes_through_present_defaulted_and_escaped_values() {
     let (out, err) = run(
-        "${NAME|required|uppercase} ${MISSING|default(x)|required} \
+        "${NAME|required|upper} ${MISSING|default(x)|required} \
          $${MISSING|required}",
         &[("NAME", "ok")],
     );
@@ -157,7 +157,7 @@ fn required_passes_through_present_defaulted_and_escaped_values() {
 #[test]
 fn rejects_unknown_filters_unless_escaped() {
     for (input, expected) in [
-        ("${NAME|upercase}", "NAME: unknown filter \"upercase\""),
+        ("${NAME|uper}", "NAME: unknown filter \"uper\""),
         (
             "${MISSING| requird(x) }",
             "MISSING: unknown filter \"requird\"",
@@ -173,8 +173,8 @@ fn rejects_unknown_filters_unless_escaped() {
         );
     }
 
-    let (out, err) = run("$${NAME|upercase}", &[("NAME", "ok")]);
-    assert_eq!(out, "${NAME|upercase}");
+    let (out, err) = run("$${NAME|uper}", &[("NAME", "ok")]);
+    assert_eq!(out, "${NAME|uper}");
     assert!(err.is_empty());
 }
 

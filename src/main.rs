@@ -81,8 +81,8 @@ impl<'a> Placeholder<'a> {
         for filter in self.filters {
             value = match (filter, value.as_deref()) {
                 (Filter::Trim, Some(s)) => Some(s.trim().to_owned()),
-                (Filter::Uppercase, Some(s)) => Some(s.to_uppercase()),
-                (Filter::Lowercase, Some(s)) => Some(s.to_lowercase()),
+                (Filter::Upper, Some(s)) => Some(s.to_uppercase()),
+                (Filter::Lower, Some(s)) => Some(s.to_lowercase()),
                 (Filter::Base64, Some(s)) => Some(base64(s.as_bytes())),
                 (Filter::Default(arg), None | Some("")) => Some(arg.to_owned()),
                 (Filter::Required(arg), None | Some("")) => {
@@ -114,8 +114,8 @@ impl<'a> Placeholder<'a> {
 
 enum Filter<'a> {
     Trim,
-    Uppercase,
-    Lowercase,
+    Upper,
+    Lower,
     Base64,
     Default(&'a str),
     Required(&'a str),
@@ -131,8 +131,8 @@ impl<'a> Filter<'a> {
         };
         let filter = match name.trim() {
             "trim" => Self::Trim,
-            "uppercase" => Self::Uppercase,
-            "lowercase" => Self::Lowercase,
+            "upper" => Self::Upper,
+            "lower" => Self::Lower,
             "base64" => Self::Base64,
             "default" => Self::Default(arg),
             "required" => Self::Required(arg),
