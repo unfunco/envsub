@@ -28,10 +28,13 @@ fn main() -> ExitCode {
 
 fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
+    // Hold the output so that a failure never prints a partial result.
+    let mut expanded = Vec::new();
     while input.read_line(&mut line)? != 0 {
-        expand(&line, &mut output)?;
+        expand(&line, &mut expanded)?;
         line.clear();
     }
+    output.write_all(&expanded)?;
     output.flush()
 }
 
