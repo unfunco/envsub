@@ -3,6 +3,27 @@
 Notable changes to the `envpipe` command are documented in this changelog.\
 The `envpipe` command adheres to the [semantic versioning] specification.
 
+## [0.3.0](https://github.com/unfunco/envpipe/compare/v0.2.0...v0.3.0) (2027-01-02)
+
+
+### 🎉 New features
+
+* Add --version flag ([#20](https://github.com/unfunco/envpipe/issues/20)) ([c87ca40](https://github.com/unfunco/envpipe/commit/c87ca40c9d3904c2ea2dc96064ac98cec985326b))
+* Add base64 filter ([#24](https://github.com/unfunco/envpipe/issues/24)) ([db6c9b6](https://github.com/unfunco/envpipe/commit/db6c9b6c50d605001ff4fd81775cdbb2f66f5357))
+* Add required filter ([#22](https://github.com/unfunco/envpipe/issues/22)) ([0410c66](https://github.com/unfunco/envpipe/commit/0410c66e209be9caa31b93fa591c0be51dce2459))
+* Reject unknown filters ([#23](https://github.com/unfunco/envpipe/issues/23)) ([ae746c3](https://github.com/unfunco/envpipe/commit/ae746c3845db03e583bb50410c75104953ded64c))
+* Rename case filters to upper and lower ([#26](https://github.com/unfunco/envpipe/issues/26)) ([7468c51](https://github.com/unfunco/envpipe/commit/7468c51b07b7d65ecaab11ce9e9a9997b40f23bc))
+
+
+### 🐛 Bug fixes
+
+* Print nothing when expansion fails ([#25](https://github.com/unfunco/envpipe/issues/25)) ([230578d](https://github.com/unfunco/envpipe/commit/230578d9e08a3ab6c4ac3928be5c072880967c88))
+
+
+### 📚 Documentation
+
+* Document filters and improve the README example ([#27](https://github.com/unfunco/envpipe/issues/27)) ([89e8aa9](https://github.com/unfunco/envpipe/commit/89e8aa9bcdbe992713e01b5f917daece79a8b725))
+
 ## [0.2.0](https://github.com/unfunco/envpipe/compare/v0.1.0...v0.2.0) (2027-01-01)
 
 

@@ -3,4 +3,4 @@ authors = ["Daniel Morris <daniel@honestempire.com>"]
 edition = "2024"
 license = "MIT"
 name = "envpipe"
-version = "0.2.0"
+version = "0.3.0"
